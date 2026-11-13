@@ -25,15 +25,9 @@ constexpr auto eth_def = ST_LIB::EthernetDomain::Ethernet(
 );
 
 #endif
-// constexpr ST_LIB::DigitalOutputDomain::DigitalOutput led_def_red{ST_LIB::PB14};
-// constexpr ST_LIB::DigitalOutputDomain::DigitalOutput led_def_green{ST_LIB::PB0};
-// ST_LIB::DigitalOutputDomain::Instance *led_red;
-// ST_LIB::DigitalOutputDomain::Instance *led_green;
-
 
 float sensor_test_val = 0.0f;
 void order_1001_cb() {
-    INFO("%f", sensor_test_val);
 }
 HeapOrder *order_1001 = nullptr;
 void order_1001_init() {
@@ -43,26 +37,27 @@ inline constexpr auto sensor_prot = Protections::protection<"sensor_test_val", 1
     Protections::Rules::range(0.0f, 10.0f)
 );
 
-// bool emergency_stop = false;
-// void order_1010_cb() {}
-// HeapOrder *order_1010 = nullptr;
-// void order_1010_init() {
-//     order_1010 = new HeapOrder(1010, &order_1010_cb);
-// }
-// inline constexpr auto estop_prot = Protections::protection<"emergency_stop", 1004, emergency_stop>(
-//     Protections::Rules::equals(true)
-// );    
+bool emergency_stop = false;
+void order_1010_cb() {
+}
+HeapOrder *order_1010 = nullptr;
+void order_1010_init() {
+    order_1010 = new HeapOrder(1010, &order_1010_cb, &emergency_stop);
+}
+inline constexpr auto stop_prot = Protections::protection<"emergency_stop", 1004, emergency_stop>(
+    Protections::Rules::equals(true)
+);    
 
-// float bus_voltage = 24.0f;
-// void order_1011_cb() {}
-// HeapOrder *order_1011 = nullptr;
-// void order_1011_init() {
-//     order_1011 = new HeapOrder(1011, &order_1011_cb);
-// }
-// inline constexpr auto voltage_prot = Protections::protection<"bus_voltage", 1005, bus_voltage>(
-//     Protections::Rules::below(12.0f)
-// );
-
+float bus_voltage = 24.0f;
+void order_1011_cb() {}
+HeapOrder *order_1011 = nullptr;
+void order_1011_init() {
+    order_1011 = new HeapOrder(1011, &order_1011_cb, &bus_voltage);
+}
+inline constexpr auto voltage_prot = Protections::protection<"bus_voltage", 1005, bus_voltage>(
+    Protections::Rules::below(12.0f)
+);
+//    ### TimeAccumulation sensor  ###
 // float motor_temperature = 25.0f;
 // void order_1012_cb() {}
 // HeapOrder *order_1012 = nullptr;
@@ -81,23 +76,39 @@ using tmBoard = ST_LIB::Board<ST_LIB::DefaultFaultPolicy,
 #ifdef STLIB_ETH
     eth_def,
 #endif
-    sensor_prot
-    //  estop_prot,
-    //  voltage_prot,
+    sensor_prot,
+    stop_prot,
+    voltage_prot
     //  motor_prot
 >;
 
 int main(void) {
     Hard_fault_check();
-    tmBoard::init();
+    tmBoard::init(); 
+    ST_LIB::ProtectionCodeTable::set(1003, {
+        Protections::RuleKind::RANGE
+    
+    });
+    ST_LIB::ProtectionCodeTable::set(1004, {
+        Protections::RuleKind::EQUALS
+    
+    });
+    ST_LIB::ProtectionCodeTable::set(1005, {
+        Protections::RuleKind::BELOW
+    
+    });
+     /*This structure is used to declare
+      order of protections for EACH sensor
+      I tried to make it easy to use
+    */
 
+    //Initializing orders
     order_1001_init();
-    // order_1010_init();
-    // order_1011_init();
-    // order_1012_init();
+    order_1010_init();
+    order_1011_init();
 
-    ServerSocket server(IPV4(IP_ADDRESS), 50500);
-    Diagnostics::install_ethernet_sink(&server);
+    ServerSocket server(IPV4(IP_ADDRESS), 50500); // IP PORT
+    Diagnostics::install_ethernet_sink(&server); // Obligatory line
 
     for (;;) {
         Ethernet::update();
