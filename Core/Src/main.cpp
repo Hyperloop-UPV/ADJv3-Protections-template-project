@@ -2,6 +2,7 @@
 #include "ST-LIB.hpp"
 #include "ST-LIB_HIGH/Protections/ProtectionMessages.hpp"
 #include "ST-LIB_HIGH/Protections/ProtectionTypes.hpp"
+#include "ST-LIB_HIGH/Messages/Messages.hpp"
 #define MAC_ADDRESS "00:80:e1:00:01:07"
 #define IP_ADDRESS "192.168.1.8"
 #define IP_MASK "255.255.0.0"
@@ -38,7 +39,19 @@ void order_1010_cb() {}
 HeapOrder* order_1010 = nullptr;
 void order_1010_init() { order_1010 = new HeapOrder(1010, &order_1010_cb, &emergency_stop); }
 #endif
-inline constexpr auto stop_prot =
+
+/* declate protection outside of main with
+ inline constexpr, create_protection<
+ protection_id(16 bits),
+ measurement(variable)>
+ (RuleKind(type of prot),
+ is_fault(bool), (if faluse -> warning)
+ time in microseconds (if != 0 time accumulation),
+ firstCrticalValue,
+ secondCriticalVAlue(optional, only for range)
+
+*/
+ inline constexpr auto stop_prot =
     ST_LIB::ProtectionADJv3Packet::create_protection<(1 << 13) | 1004, emergency_stop>(
         Protections::RuleKind::EQUALS,
         true,
@@ -95,6 +108,16 @@ int main(void) {
 
     ServerSocket server(IPV4(IP_ADDRESS), 50500); // IP PORT
     Diagnostics::install_ethernet_sink(&server);  // Obligatory line
+
+    Scheduler::register_task(2'000'000, []() {
+        static uint32_t counter = 0;
+        counter++;
+        // create_message(TYPE, Origin , message)
+        create_message(ST_LIB::MessageType::INFO, "Main", "Board status: OK");
+        if (counter % 3 == 0) {
+            create_message(ST_LIB::MessageType::WARNING, "Power", "Voltage check: 24.0V");
+        }
+    });
 #endif
 
     Scheduler::register_task(1000, []() {}); // this is obligatory to time accumulation  functioning
