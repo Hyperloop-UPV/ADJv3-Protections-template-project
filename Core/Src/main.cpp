@@ -7,7 +7,6 @@
 #define IP_MASK "255.255.0.0"
 #include <string>
 
-
 #ifdef STLIB_ETH
 #if defined(USE_PHY_LAN8742) || defined(USE_PHY_LAN8700)
 #define ETHERNET_PINSET ST_LIB::EthernetDomain::PINSET_H10
@@ -17,45 +16,42 @@
 #error "No PHY selected for Ethernet pinset selection"
 #endif
 
-constexpr auto eth_def = ST_LIB::EthernetDomain::Ethernet(
-    ETHERNET_PINSET,
-    MAC_ADDRESS,
-    IP_ADDRESS,
-    IP_MASK
-);
+constexpr auto eth_def =
+    ST_LIB::EthernetDomain::Ethernet(ETHERNET_PINSET, MAC_ADDRESS, IP_ADDRESS, IP_MASK);
 
 #endif
 
 float sensor_test_val = 0.0f;
-void order_1001_cb() {
-}
-HeapOrder *order_1001 = nullptr;
-void order_1001_init() {
-    order_1001 = new HeapOrder(1001, &order_1001_cb, &sensor_test_val);
-}
+#ifdef STLIB_ETH
+void order_1001_cb() {}
+HeapOrder* order_1001 = nullptr;
+void order_1001_init() { order_1001 = new HeapOrder(1001, &order_1001_cb, &sensor_test_val); }
+#endif
 // inline constexpr auto sensor_prot =
 //     ST_LIB::ProtectionADJv3Packet::create_protection<(1 << 13) | 1003, sensor_test_val>(
 //         Protections::RuleKind::RANGE, true, 0, 0.0f, 10.0f
 //     );
 
 bool emergency_stop = false;
-void order_1010_cb() {
-}
-HeapOrder *order_1010 = nullptr;
-void order_1010_init() {
-    order_1010 = new HeapOrder(1010, &order_1010_cb, &emergency_stop);
-}
+#ifdef STLIB_ETH
+void order_1010_cb() {}
+HeapOrder* order_1010 = nullptr;
+void order_1010_init() { order_1010 = new HeapOrder(1010, &order_1010_cb, &emergency_stop); }
+#endif
 inline constexpr auto stop_prot =
     ST_LIB::ProtectionADJv3Packet::create_protection<(1 << 13) | 1004, emergency_stop>(
-        Protections::RuleKind::EQUALS, true, 2'000'000, true
-    );    
+        Protections::RuleKind::EQUALS,
+        true,
+        2'000'000,
+        true
+    );
 
 float bus_voltage = 24.0f;
+#ifdef STLIB_ETH
 void order_1011_cb() {}
-HeapOrder *order_1011 = nullptr;
-void order_1011_init() {
-    order_1011 = new HeapOrder(1011, &order_1011_cb, &bus_voltage);
-}
+HeapOrder* order_1011 = nullptr;
+void order_1011_init() { order_1011 = new HeapOrder(1011, &order_1011_cb, &bus_voltage); }
+#endif
 // inline constexpr auto voltage_prot =
 //     ST_LIB::ProtectionADJv3Packet::create_protection<(1 << 13) | 1005, bus_voltage>(
 //         Protections::RuleKind::BELOW, true, 0, 12.0f
@@ -73,35 +69,41 @@ void order_1011_init() {
 //     );
 // float sensor_test_val = 0.0f;
 // StackOrder S_order_1001(1001, &sensor_test_val);
-// inline constexpr auto sensor_prot = Protections::protection<"sensor_test_val", 1003, sensor_test_val>(
+// inline constexpr auto sensor_prot = Protections::protection<"sensor_test_val", 1003,
+// sensor_test_val>(
 //     Protections::Rules::range(0.0f, 10.0f)
 // );
-using tmBoard = ST_LIB::Board<ST_LIB::DefaultFaultPolicy,
+using tmBoard = ST_LIB::Board<
+    ST_LIB::DefaultFaultPolicy,
 #ifdef STLIB_ETH
     eth_def,
 #endif
     // sensor_prot,
     stop_prot
     // voltage_prot
->;
+    >;
 
 int main(void) {
     Hard_fault_check();
-    tmBoard::init(); 
+    tmBoard::init();
 
-    //Initializing orders
+#ifdef STLIB_ETH
+    // Initializing orders
     order_1001_init();
     order_1010_init();
     order_1011_init();
 
-    Scheduler::register_task(1000, []() {}); //this is obligatory to time accumulation  functioning
-
     ServerSocket server(IPV4(IP_ADDRESS), 50500); // IP PORT
-    Diagnostics::install_ethernet_sink(&server); // Obligatory line
+    Diagnostics::install_ethernet_sink(&server);  // Obligatory line
+#endif
+
+    Scheduler::register_task(1000, []() {}); // this is obligatory to time accumulation  functioning
 
     for (;;) {
-        Scheduler::update(); //this is obligatory to time accumulation  functioning
+        Scheduler::update(); // this is obligatory to time accumulation  functioning
+#ifdef STLIB_ETH
         Ethernet::update();
+#endif
         tmBoard::evaluate_protections();
         Diagnostics::Hub::flush();
     }
