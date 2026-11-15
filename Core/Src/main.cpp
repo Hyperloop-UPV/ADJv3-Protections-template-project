@@ -22,17 +22,6 @@ constexpr auto eth_def =
 
 #endif
 
-float sensor_test_val = 0.0f;
-#ifdef STLIB_ETH
-void order_1001_cb() {}
-HeapOrder* order_1001 = nullptr;
-void order_1001_init() { order_1001 = new HeapOrder(1001, &order_1001_cb, &sensor_test_val); }
-#endif
-// inline constexpr auto sensor_prot =
-//     ST_LIB::ProtectionADJv3Packet::create_protection<(1 << 13) | 1003, sensor_test_val>(
-//         Protections::RuleKind::RANGE, true, 0, 0.0f, 10.0f
-//     );
-
 bool emergency_stop = false;
 #ifdef STLIB_ETH
 void order_1010_cb() {}
@@ -40,52 +29,28 @@ HeapOrder* order_1010 = nullptr;
 void order_1010_init() { order_1010 = new HeapOrder(1010, &order_1010_cb, &emergency_stop); }
 #endif
 
-/* declate protection outside of main with
- inline constexpr, create_protection<
+/* declare protection outside of main with
+ inline constexpr (to have it compile-time and dont have linker errors)
+ using syntax
+ create_protection<
  protection_id(16 bits),
  measurement(variable)>
  (RuleKind(type of prot),
- is_fault(bool), (if faluse -> warning)
+ is_fault(bool), (if false -> warning)
  time in microseconds (if != 0 time accumulation),
  firstCrticalValue,
  secondCriticalVAlue(optional, only for range)
 
 */
  inline constexpr auto stop_prot =
-    ST_LIB::ProtectionADJv3Packet::create_protection<(1 << 13) | 1004, emergency_stop>(
+    ST_LIB::ProtectionPacket::create_protection<(1 << 13) | 1004, emergency_stop>(
         Protections::RuleKind::EQUALS,
         true,
         2'000'000,
         true
     );
 
-float bus_voltage = 24.0f;
-#ifdef STLIB_ETH
-void order_1011_cb() {}
-HeapOrder* order_1011 = nullptr;
-void order_1011_init() { order_1011 = new HeapOrder(1011, &order_1011_cb, &bus_voltage); }
-#endif
-// inline constexpr auto voltage_prot =
-//     ST_LIB::ProtectionADJv3Packet::create_protection<(1 << 13) | 1005, bus_voltage>(
-//         Protections::RuleKind::BELOW, true, 0, 12.0f
-//     );
-//    ### TimeAccumulation sensor  ###
-// float motor_temperature = 25.0f;
-// void order_1012_cb() {}
-// HeapOrder *order_1012 = nullptr;
-// void order_1012_init() {
-//     order_1012 = new HeapOrder(1012, &order_1012_cb);
-// }
-// inline constexpr auto motor_prot =
-//     ST_LIB::ProtectionADJv3Packet::create_protection<1006, motor_temperature>(
-//         Protections::RuleKind::ABOVE, true, 1, 80.0f
-//     );
-// float sensor_test_val = 0.0f;
-// StackOrder S_order_1001(1001, &sensor_test_val);
-// inline constexpr auto sensor_prot = Protections::protection<"sensor_test_val", 1003,
-// sensor_test_val>(
-//     Protections::Rules::range(0.0f, 10.0f)
-// );
+
 using tmBoard = ST_LIB::Board<
     ST_LIB::DefaultFaultPolicy,
 #ifdef STLIB_ETH
@@ -102,22 +67,15 @@ int main(void) {
 
 #ifdef STLIB_ETH
     // Initializing orders
-    order_1001_init();
     order_1010_init();
-    order_1011_init();
 
     ServerSocket server(IPV4(IP_ADDRESS), 50500); // IP PORT
     Diagnostics::install_ethernet_sink(&server);  // Obligatory line
 
-    Scheduler::register_task(2'000'000, []() {
         static uint32_t counter = 0;
         counter++;
-        // create_message(TYPE, Origin , message)
-        create_message(ST_LIB::MessageType::INFO, "Main", "Board status: OK");
-        if (counter % 3 == 0) {
-            create_message(ST_LIB::MessageType::WARNING, "Power", "Voltage check: 24.0V");
-        }
-    });
+        // ST_LIB::create_message(ID, Origin, message)
+        ST_LIB::create_message(1, "Main", "Board status: OK");
 #endif
 
     Scheduler::register_task(1000, []() {}); // this is obligatory to time accumulation  functioning

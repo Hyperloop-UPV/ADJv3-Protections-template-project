@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Test Protection Receiver for ST-LIB ProtectionADJv3Packet
+Test Protection Receiver for ST-LIB ProtectionPacket
 Listens for TCP packets from Nucleo, unpacks 13-bit measurement ID and 3-bit RuleKind.
 """
 
