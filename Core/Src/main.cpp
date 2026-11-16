@@ -74,8 +74,8 @@ int main(void) {
 
         static uint32_t counter = 0;
         counter++;
-        // ST_LIB::create_message(ID, Origin, message)
-        ST_LIB::create_message(1, "Main", "Board status: OK");
+        // ST_LIB::create_message(MessageKind, Origin, message) or (ID, Origin, message)
+        ST_LIB::create_message(ST_LIB::MessageKind::INFO, "Main", "Board status: OK");
 #endif
 
     Scheduler::register_task(1000, []() {}); // this is obligatory to time accumulation  functioning
