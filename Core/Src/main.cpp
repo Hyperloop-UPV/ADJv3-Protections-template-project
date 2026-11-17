@@ -27,6 +27,10 @@ bool emergency_stop = false;
 void order_1010_cb() {}
 HeapOrder* order_1010 = nullptr;
 void order_1010_init() { order_1010 = new HeapOrder(1010, &order_1010_cb, &emergency_stop); }
+void order_1011_cb() {}
+float bus_voltage = 13.0f;
+HeapOrder* order_1011 = nullptr;
+void order_1011_init() { order_1011 = new HeapOrder(1011, &order_1011_cb, &bus_voltage); }
 #endif
 
 /* declare protection outside of main with
@@ -36,7 +40,7 @@ void order_1010_init() { order_1010 = new HeapOrder(1010, &order_1010_cb, &emerg
  protection_id(16 bits),
  measurement(variable)>
  (RuleKind(type of prot),
- is_fault(bool), (if false -> warning)
+ is_fault(bool), (if false -> only warning, else fault)
  time in microseconds (if != 0 time accumulation),
  firstCrticalValue,
  secondCriticalVAlue(optional, only for range)
@@ -46,39 +50,54 @@ void order_1010_init() { order_1010 = new HeapOrder(1010, &order_1010_cb, &emerg
     ST_LIB::ProtectionPacket::create_protection<(1 << 13) | 1004, emergency_stop>(
         Protections::RuleKind::EQUALS,
         true,
-        2'000'000,
+        5,
         true
     );
+ inline constexpr auto voltage_prot =
+    ST_LIB::ProtectionPacket::create_protection<(1 << 13) | 1005, bus_voltage>(
+        Protections::RuleKind::BELOW,
+        true,
+        5,
+        12.0f
+    );
 
+constexpr ST_LIB::DigitalOutputDomain::DigitalOutput led_def{ST_LIB::PB0};
+ST_LIB::DigitalOutputDomain::Instance *led;
+void on_fault_enter()
+{
+    led->toggle();
+}
 
 using tmBoard = ST_LIB::Board<
-    ST_LIB::DefaultFaultPolicy,
+    ST_LIB::FaultPolicyNoMachine<on_fault_enter>,
+    // ST_LIB::DefaultFaultPolicy,
 #ifdef STLIB_ETH
     eth_def,
 #endif
     // sensor_prot,
-    stop_prot
-    // voltage_prot
+    stop_prot,
+    voltage_prot,
+    led_def
     >;
 
 int main(void) {
     Hard_fault_check();
     tmBoard::init();
-
+    led = &tmBoard::instance_of<led_def>();
 #ifdef STLIB_ETH
     // Initializing orders
     order_1010_init();
+    order_1011_init();
 
     ServerSocket server(IPV4(IP_ADDRESS), 50500); // IP PORT
     Diagnostics::install_ethernet_sink(&server);  // Obligatory line
-
-        static uint32_t counter = 0;
-        counter++;
         // ST_LIB::create_message(MessageKind, Origin, message) or (ID, Origin, message)
-        ST_LIB::create_message(ST_LIB::MessageKind::INFO, "Main", "Board status: OK");
+//         ST_LIB::create_message(ST_LIB::MessageKind::INFO, "Main", "Board status: OK");
 #endif
 
-    Scheduler::register_task(1000, []() {}); // this is obligatory to time accumulation  functioning
+    Scheduler::register_task(200, []() {
+        //ST_LIB::create_message(ST_LIB::MessageKind::WARNING, "Main", "123456789");
+    }); // this is obligatory to time accumulation  functioning
 
     for (;;) {
         Scheduler::update(); // this is obligatory to time accumulation  functioning
