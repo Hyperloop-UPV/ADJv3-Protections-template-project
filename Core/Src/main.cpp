@@ -25,12 +25,16 @@ constexpr auto eth_def =
 bool emergency_stop = false;
 #ifdef STLIB_ETH
 void order_1010_cb() {}
-HeapOrder* order_1010 = nullptr;
-void order_1010_init() { order_1010 = new HeapOrder(1010, &order_1010_cb, &emergency_stop); }
+Order* order_1010 = nullptr;
+void order_1010_init() { order_1010 = new Order(1010, &order_1010_cb, &emergency_stop); }
 void order_1011_cb() {}
+void order_1001_cb() {}
 float bus_voltage = 13.0f;
-HeapOrder* order_1011 = nullptr;
-void order_1011_init() { order_1011 = new HeapOrder(1011, &order_1011_cb, &bus_voltage); }
+float x_val = 0.0f;
+Order* order_1011 = nullptr;
+Order* order_1001 = nullptr;
+void order_1001_init() { order_1001 = new Order(1001, &order_1001_cb, &x_val); }
+void order_1011_init() { order_1011 = new Order(1011, &order_1011_cb, &bus_voltage); }
 #endif
 
 /* declare protection outside of main with
@@ -46,18 +50,26 @@ void order_1011_init() { order_1011 = new HeapOrder(1011, &order_1011_cb, &bus_v
  secondCriticalVAlue(optional, only for range)
 
 */
+ inline constexpr auto x_prot =
+    ST_LIB::ProtectionPacket::create_protection<(1 << 13) | 1003, x_val>(
+        Protections::RuleKind::RANGE,
+        false,
+        1000000,
+        0.0f,
+        10.0f
+    );
  inline constexpr auto stop_prot =
     ST_LIB::ProtectionPacket::create_protection<(1 << 13) | 1004, emergency_stop>(
         Protections::RuleKind::EQUALS,
         true,
-        5,
+        2,
         true
     );
  inline constexpr auto voltage_prot =
     ST_LIB::ProtectionPacket::create_protection<(1 << 13) | 1005, bus_voltage>(
         Protections::RuleKind::BELOW,
         true,
-        5,
+        20000000,
         12.0f
     );
 
@@ -76,6 +88,7 @@ using tmBoard = ST_LIB::Board<
 #endif
     // sensor_prot,
     stop_prot,
+    x_prot,
     voltage_prot,
     led_def
     >;
@@ -88,6 +101,7 @@ int main(void) {
     // Initializing orders
     order_1010_init();
     order_1011_init();
+    order_1001_init();
 
     ServerSocket server(IPV4(IP_ADDRESS), 50500); // IP PORT
     Diagnostics::install_ethernet_sink(&server);  // Obligatory line
@@ -95,8 +109,11 @@ int main(void) {
 //         ST_LIB::create_message(ST_LIB::MessageKind::INFO, "Main", "Board status: OK");
 #endif
 
-    Scheduler::register_task(200, []() {
-        //ST_LIB::create_message(ST_LIB::MessageKind::WARNING, "Main", "123456789");
+    Scheduler::register_task(2000000, []() {
+        // ST_LIB::create_message(ST_LIB::MessageKind::INFO, "OH NOO", "STM32 CRASHED");
+        // ST_LIB::create_message(ST_LIB::MessageKind::WARNING, "OH NOO", "Ive skipped macroeconomycs classes");
+
+
     }); // this is obligatory to time accumulation  functioning
 
     for (;;) {
