@@ -3,10 +3,15 @@
 #include "ST-LIB_HIGH/Protections/ProtectionMessages.hpp"
 #include "ST-LIB_HIGH/Protections/ProtectionTypes.hpp"
 #include "ST-LIB_HIGH/Messages/Messages.hpp"
-#define MAC_ADDRESS "00:80:e1:00:01:07"
-#define IP_ADDRESS "192.168.1.8"
-#define IP_MASK "255.255.0.0"
 #include <string>
+
+
+//PLS DON'T LOST TIME AND SEE THE MAC_ADDRES OF THE NUCLEO 
+#define MAC_ADDRESS "38:a7:46:6e:82:d1" 
+#define IP_ADDRESS "192.168.0.9"
+#define IP_MASK "255.255.0.0"
+
+#define ID_MESUREMENT_ABOW 8192
 
 #ifdef STLIB_ETH
 #if defined(USE_PHY_LAN8742) || defined(USE_PHY_LAN8700)
@@ -37,41 +42,38 @@ void order_1001_init() { order_1001 = new Order(1001, &order_1001_cb, &x_val); }
 void order_1011_init() { order_1011 = new Order(1011, &order_1011_cb, &bus_voltage); }
 #endif
 
-/* declare protection outside of main with
- inline constexpr (to have it compile-time and dont have linker errors)
- using syntax
- create_protection<
- protection_id(16 bits),
- measurement(variable)>
- (RuleKind(type of prot),
- is_fault(bool), (if false -> only warning, else fault)
- time in microseconds (if != 0 time accumulation),
- firstCrticalValue,
- secondCriticalVAlue(optional, only for range)
 
-*/
- inline constexpr auto x_prot =
-    ST_LIB::ProtectionPacket::create_protection<(1 << 13) | 1003, x_val>(
-        Protections::RuleKind::RANGE,
-        false,
-        1000000,
-        0.0f,
-        10.0f
-    );
- inline constexpr auto stop_prot =
-    ST_LIB::ProtectionPacket::create_protection<(1 << 13) | 1004, emergency_stop>(
-        Protections::RuleKind::EQUALS,
-        true,
-        2,
-        true
-    );
- inline constexpr auto voltage_prot =
-    ST_LIB::ProtectionPacket::create_protection<(1 << 13) | 1005, bus_voltage>(
-        Protections::RuleKind::BELOW,
-        true,
-        20000000,
-        12.0f
-    );
+
+//ONLYE FOR BELOW, ABOVE, EQUAL, NOT, EQUAL
+#define Macro_create_protect(name_prote, ID_MEASURAMENT, VAR_TO_MEASUREMENT, \
+                            TYPE_PROT, WARNING_OR_FAULT, TIME_US, UNIC_CRITICAL_VAL) \
+    inline constexpr auto name_prote =                                        \
+        ST_LIB::ProtectionPacket::create_protection<                          \
+            (1 << 13) | (ID_MEASURAMENT),                                     \
+            VAR_TO_MEASUREMENT>(                                              \
+            Protections::RuleKind::TYPE_PROT,                                 \
+            WARNING_OR_FAULT,                                                 \
+            TIME_US,                                                          \
+            UNIC_CRITICAL_VAL)
+Macro_create_protect(voltage_prot, 1005, bus_voltage, BELOW, true, 100000, 12.0f);
+Macro_create_protect(stop_prot, 1004, emergency_stop, EQUALS, true, 2, true);
+
+//this is for the range_protect 
+#define Macro_create_range_protect(name_prote, ID_MEASUREMENT, VAR_TO_MEASUREMENT, \
+                                   WARNING_OR_FAULT, TIME_US,                       \
+                                   FIRST_CRITICAL_VAL, LAST_CRITICAL_VAL)           \
+    inline constexpr auto name_prote =                                              \
+        ST_LIB::ProtectionPacket::create_protection<                                \
+            (1 << 13) | (ID_MEASUREMENT),                                           \
+            VAR_TO_MEASUREMENT>(                                                    \
+            Protections::RuleKind::RANGE,                                           \
+            WARNING_OR_FAULT,                                                       \
+            TIME_US,                                                                \
+            FIRST_CRITICAL_VAL,                                                     \
+            LAST_CRITICAL_VAL)
+
+Macro_create_range_protect(x_prot, 1003, x_val, true, 1000000, 0.0f, 10.0f);
+
 
 constexpr ST_LIB::DigitalOutputDomain::DigitalOutput led_def{ST_LIB::PB0};
 ST_LIB::DigitalOutputDomain::Instance *led;
