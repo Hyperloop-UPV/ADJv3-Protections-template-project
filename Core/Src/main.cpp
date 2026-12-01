@@ -42,6 +42,8 @@ void order_1001_init() { order_1001 = new Order(1001, &order_1001_cb, &x_val); }
 void order_1011_init() { order_1011 = new Order(1011, &order_1011_cb, &bus_voltage); }
 #endif
 
+//git push -u fork main
+
 
 
 //ONLYE FOR BELOW, ABOVE, EQUAL, NOT, EQUAL
@@ -71,7 +73,6 @@ Macro_create_protect(stop_prot, 1004, emergency_stop, EQUALS, true, 2, true);
             TIME_US,                                                                \
             FIRST_CRITICAL_VAL,                                                     \
             LAST_CRITICAL_VAL)
-
 Macro_create_range_protect(x_prot, 1003, x_val, true, 1000000, 0.0f, 10.0f);
 
 
