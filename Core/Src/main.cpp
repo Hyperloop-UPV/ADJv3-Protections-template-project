@@ -8,10 +8,19 @@
 
 //PLS DON'T LOST TIME AND SEE THE MAC_ADDRES OF THE NUCLEO 
 #define MAC_ADDRESS "38:a7:46:6e:82:d1" 
-#define IP_ADDRESS "192.168.0.9"
+#define IP_ADDRESS "192.168.1.8"
 #define IP_MASK "255.255.0.0"
 
-#define ID_MESUREMENT_ABOW 8192
+// All this values are needed because of the structure how packets and orders work (to optimize memory management)
+const uint16_t MaxTypesPackets = 50;
+Packet* Packet::PacketPtrWarehouse[MaxTypesPackets] = {};
+const uint16_t MaxNumOrders = 50;
+Order* Order::OrderPtrWarehouse[MaxNumOrders] = {};
+const uint16_t MaxNumSockets = 10;
+OrderProtocol* OrderProtocol::sockets[MaxNumSockets] = {};
+const ST_LIB::MessageKindValues_t ST_LIB::MessageKindValues = {
+    .val = {.INFO = 12, .WARNING = 11, .FAULT = 10, .PANIC = 13}
+};
 
 #ifdef STLIB_ETH
 #if defined(USE_PHY_LAN8742) || defined(USE_PHY_LAN8700)
@@ -26,7 +35,7 @@ constexpr auto eth_def =
     ST_LIB::EthernetDomain::Ethernet(ETHERNET_PINSET, MAC_ADDRESS, IP_ADDRESS, IP_MASK);
 
 #endif
-
+// defining orders
 bool emergency_stop = false;
 #ifdef STLIB_ETH
 void order_1010_cb() {}
@@ -45,8 +54,8 @@ void order_1011_init() { order_1011 = new Order(1011, &order_1011_cb, &bus_volta
 
 
 
-
-//ONLYE FOR BELOW, ABOVE, EQUAL, NOT, EQUAL
+// Macro done by Andreu to ease protection creation
+//ONLY FOR BELOW, ABOVE, EQUAL, NOT, EQUAL
 #define Macro_create_protect(name_prote, ID_MEASURAMENT, VAR_TO_MEASUREMENT, \
                             TYPE_PROT, WARNING_OR_FAULT, TIME_US, UNIC_CRITICAL_VAL) \
     inline constexpr auto name_prote =                                        \
@@ -112,12 +121,19 @@ int main(void) {
 //         ST_LIB::create_message(ST_LIB::MessageKind::INFO, "Main", "Board status: OK");
 #endif
 
-    Scheduler::register_task(2000000, []() {
-        // ST_LIB::create_message(ST_LIB::MessageKind::INFO, "OH NOO", "STM32 CRASHED");
-        // ST_LIB::create_message(ST_LIB::MessageKind::WARNING, "OH NOO", "Ive skipped macroeconomycs classes");
+    Scheduler::register_task(20000, []() {
+        // Direct message packet examples (uncomment any to test over TCP):
+        // ST_LIB::create_message(ST_LIB::MessageKind::INFO, "Main", "Board status: OK");
+        // ST_LIB::create_message(ST_LIB::MessageKind::WARNING, "Main", "Test warning message");
+        // ST_LIB::create_message(ST_LIB::MessageKind::FAULT, "Main", "Test fault message");
+        // ST_LIB::create_message(ST_LIB::MessageKind::PANIC, "Main", "Test panic message");
 
-
-    }); // this is obligatory to time accumulation  functioning
+        // Or via diagnostic macros (FAULT enters fault state, PANIC halts the board):
+        INFO("Test message macro"); 
+        WARNING("Test warning macro");
+         FAULT("Test fault macro");
+         PANIC("Test panic macro");
+    }); // this is(register_task) obligatory to time accumulation  functioning
 
     for (;;) {
         Scheduler::update(); // this is obligatory to time accumulation  functioning
