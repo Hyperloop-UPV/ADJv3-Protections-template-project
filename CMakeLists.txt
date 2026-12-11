@@ -70,34 +70,35 @@ message(STATUS "Template project: BOARD_NAME           = ${BOARD_NAME}")
 add_subdirectory(${STLIB_DIR})
 message(STATUS "Using ST-LIB target: ${STLIB_LIBRARY}")
 
-file(GLOB_RECURSE GENERATOR_JSONS
-  CONFIGURE_DEPENDS
-  ${CMAKE_SOURCE_DIR}/Core/Inc/Code_generation/JSON_ADE/*.json
-)
-
-set(GENERATED_DATA_PACKETS ${CMAKE_SOURCE_DIR}/Core/Inc/Communications/Packets/DataPackets.hpp)
-set(GENERATED_ORDER_PACKETS ${CMAKE_SOURCE_DIR}/Core/Inc/Communications/Packets/OrderPackets.hpp)
-add_custom_command(
-  OUTPUT
-  ${GENERATED_DATA_PACKETS}
-  ${GENERATED_ORDER_PACKETS}
-  COMMAND ${PYTHON_FOR_TOOLS} ${GENERATOR_SCRIPT} ${BOARD_NAME}
-  WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
-  DEPENDS
-  ${GENERATOR_SCRIPT}
-  ${CMAKE_SOURCE_DIR}/Core/Inc/Code_generation/Packet_generation/Packet_generation.py
-  ${CMAKE_SOURCE_DIR}/Core/Inc/Code_generation/Packet_generation/Packet_descriptions.py
-  ${CMAKE_SOURCE_DIR}/Core/Inc/Code_generation/Packet_generation/DataTemplate.hpp
-  ${CMAKE_SOURCE_DIR}/Core/Inc/Code_generation/Packet_generation/OrderTemplate.hpp
-  ${GENERATOR_JSONS}
-  COMMENT "Generating packets for ${BOARD_NAME}"
-)
-
-add_custom_target(run_generator
-  DEPENDS
-  ${GENERATED_DATA_PACKETS}
-  ${GENERATED_ORDER_PACKETS}
-)
+# Disabled legacy ADJv2 packet generator (incompatible with ADJv3 JSON_ADE schemas)
+# file(GLOB_RECURSE GENERATOR_JSONS
+#   CONFIGURE_DEPENDS
+#   ${CMAKE_SOURCE_DIR}/Core/Inc/Code_generation/JSON_ADE/*.json
+# )
+#
+# set(GENERATED_DATA_PACKETS ${CMAKE_SOURCE_DIR}/Core/Inc/Communications/Packets/DataPackets.hpp)
+# set(GENERATED_ORDER_PACKETS ${CMAKE_SOURCE_DIR}/Core/Inc/Communications/Packets/OrderPackets.hpp)
+# add_custom_command(
+#   OUTPUT
+#   ${GENERATED_DATA_PACKETS}
+#   ${GENERATED_ORDER_PACKETS}
+#   COMMAND ${PYTHON_FOR_TOOLS} ${GENERATOR_SCRIPT} ${BOARD_NAME}
+#   WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+#   DEPENDS
+#   ${GENERATOR_SCRIPT}
+#   ${CMAKE_SOURCE_DIR}/Core/Inc/Code_generation/Packet_generation/Packet_generation.py
+#   ${CMAKE_SOURCE_DIR}/Core/Inc/Code_generation/Packet_generation/Packet_descriptions.py
+#   ${CMAKE_SOURCE_DIR}/Core/Inc/Code_generation/Packet_generation/DataTemplate.hpp
+#   ${CMAKE_SOURCE_DIR}/Core/Inc/Code_generation/Packet_generation/OrderTemplate.hpp
+#   ${GENERATOR_JSONS}
+#   COMMENT "Generating packets for ${BOARD_NAME}"
+# )
+#
+# add_custom_target(run_generator
+#   DEPENDS
+#   ${GENERATED_DATA_PACKETS}
+#   ${GENERATED_ORDER_PACKETS}
+# )
 
 file(GLOB_RECURSE METADATA_SOURCES
   CONFIGURE_DEPENDS
@@ -226,7 +227,7 @@ if(CMAKE_CROSSCOMPILING)
     $<$<AND:$<BOOL:${ENABLE_LTO}>,$<NOT:$<CONFIG:DEBUG>>>:-flto>
   )
 
-  add_dependencies(${EXECUTABLE} run_generator generate_binary_metadata)
+  add_dependencies(${EXECUTABLE} generate_binary_metadata)
 
 
   # Post-build: Copy binary to out/build/latest.elf and create marker for BOARD builds
